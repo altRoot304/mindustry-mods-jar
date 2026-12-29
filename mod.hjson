@@ -1,8 +1,8 @@
-name: uhhh
-displayName: BrainStorm
-description: still thinking...
-
-author: altRoot304
+displayName: "BrainStorm"
+name: "uhhh"
+author: "altRoot304"
+description: "still thinking..."
 minGameVersion: 160
 version: 0
 hidden: false
+java: false
