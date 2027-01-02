@@ -24,6 +24,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Verify Java 17
+        run: |
+          java -version
+          javac -version
+
+
       - name: Set up Android SDK build-tools
         run: |
           LATEST_BT=$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -n 1)
