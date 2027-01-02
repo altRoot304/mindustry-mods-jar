@@ -1,126 +1,92 @@
 package mymod;
 
 import arc.graphics.Color;
-import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Lines;
-import arc.math.Mathf;
-import arc.scene.ui.layout.Table;
-import arc.util.io.Reads;
-import arc.util.io.Writes;
+import arc.util.Log;
 import mindustry.content.Fx;
-import mindustry.gen.Building;
-import mindustry.graphics.Pal;
+import mindustry.content.Items;
+import mindustry.game.EventType.ClientLoadEvent;
+import arc.Events;
+import mindustry.mod.Mod;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
+import mindustry.world.blocks.defense.MendProjector;
 import mindustry.world.meta.BuildVisibility;
 
-public class ShapeBlock extends Block {
-    public enum Mode { DUMMY, GENERATOR, PULSE_CRAFTER, WALL_CORE }
+public class BlockSets extends Mod {
+    public static Block testMender;
 
-    // Flip these defaults in code while prototyping
-    public Mode defaultMode = Mode.DUMMY;
-    public float powerOutput = 5f;       // power/tick equivalent via production efficiency
-    public float pulseInterval = 120f;   // ticks
-
-    public ShapeBlock(String name) {
-        super(name);
-        update = true;
-        solid = true;
-        configurable = true;
-        saveConfig = true;
-        hasPower = true;
-        outputsPower = true;
-        consumesPower = false;
-        buildVisibility = BuildVisibility.shown;
-        category = Category.effect;
-        requirements(Category.effect, ItemStack.with());
-
-        config(Integer.class, (ShapeBuild build, Integer idx) ->
-            build.modeIndex = Mathf.mod(idx, Mode.values().length)
+    public BlockSets() {
+        Events.on(ClientLoadEvent.class, e ->
+            Log.info("BlockSets loaded.")
         );
     }
 
-    public class ShapeBuild extends Building {
-        public int modeIndex = defaultMode.ordinal();
-        public float timer = 0f;
+    @Override
+    public void loadContent() {
+        // Keeps default ohno texture/icon while no PNG exists in sprites/
+        testMender = new MendProjector("test-mender") {{
+            // --- Core identity & placement ---
+            size = 1; // 1 = 1x1 tile (8 world units)
+            health = 220;
+            armor = 0f;
+            category = Category.effect;
+            buildVisibility = BuildVisibility.shown;
+            requirements(Category.effect, ItemStack.with(Items.copper, 25));
 
-        public Mode mode() {
-            return Mode.values()[Mathf.mod(modeIndex, Mode.values().length)];
-        }
+            // --- Mender behavior ---
+            reload = 250f;          // ticks between heal pulses (60 ticks = 1 sec)
+            range = 1f * 8f;        // heal radius in world units (tiles * 8f)
+            healPercent = 6f;       // % of max health restored per pulse
+            phaseBoost = 12f;       // extra range (in world units) when boosted
+            phaseRangeBoost = 1f * 8f;
+            useTime = 400f;         // ticks phase item lasts once consumed
+            baseColor = Color.valueOf("84f491");
+            phaseColor = Color.valueOf("ffd37f");
 
-        @Override
-        public void buildConfiguration(Table table) {
-            Mode[] modes = Mode.values();
-            for (int i = 0; i < modes.length; i++) {
-                final int idx = i;
-                table.button(modes[i].name(), () -> configure(idx)).row();
-            }
-        }
+            // --- Power ---
+            hasPower = true;
+            consumesPower = true;
+            consumePower(0.3f); // power/sec
 
-        @Override
-        public Integer config() {
-            return modeIndex;
-        }
+            // --- Optional boost item (uncomment to test phase boosting) ---
+            // consumeItem(Items.phaseFabric).boost();
 
-        @Override
-        public void updateTile() {
-            super.updateTile();
-            switch (mode()) {
-                case DUMMY -> {
-                    // idle sandbox placeholder
-                }
-                case GENERATOR -> {
-                    timer += delta();
-                    if (timer >= 60f) {
-                        timer = 0f;
-                        Fx.steam.at(x, y);
-                    }
-                }
-                case PULSE_CRAFTER -> {
-                    timer += edelta();
-                    if (timer >= pulseInterval) {
-                        timer %= pulseInterval;
-                        Fx.shockwave.at(x, y, Pal.accent);
-                    }
-                }
-                case WALL_CORE -> {
-                    // bump armor/health tuning on the Block class when testing defense
-                }
-            }
-        }
+            // --- Optional Block flags to experiment with ---
+            // update = true;
+            // solid = true;
+            // destructible = true;
+            // configurable = true;
+            // saveConfig = true;
+            // rotate = false;
+            // teamPassable = false;
+            // targetable = true;
+            // underBullets = false;
+            // floating = false;
+            // buildCostMultiplier = 1f;
+            // placeableLiquid = false;
+            // squareSprite = true;
+            // drawTeamOverlay = true;
 
-        @Override
-        public float getPowerProduction() {
-            return mode() == Mode.GENERATOR ? powerOutput : 0f;
-        }
+            // --- Optional resource modules (uncomment to test storage/IO) ---
+            // hasItems = true;
+            // itemCapacity = 10;
+            // hasLiquids = false;
+            // liquidCapacity = 10f;
+            // outputsPower = false;
+            // conductivePower = false;
 
-        @Override
-        public void draw() {
-            super.draw();
-            Color c = switch (mode()) {
-                case DUMMY -> Color.lightGray;
-                case GENERATOR -> Pal.power;
-                case PULSE_CRAFTER -> Pal.accent;
-                case WALL_CORE -> Pal.heal;
-            };
-            Lines.stroke(1.5f, c);
-            Lines.rect(x - size * 4f, y - size * 4f, size * 8f, size * 8f);
-            Draw.reset();
-        }
+            // --- Optional effects & audio (uncomment to experiment) ---
+            // healEffect = Fx.healBlockFull;
+            // phaseEffect = Fx.overclocked;
+            // updateEffect = Fx.heal;
+            // updateEffectChance = 0.05f;
+        }};
+    }
 
-        @Override
-        public void write(Writes write) {
-            super.write(write);
-            write.i(modeIndex);
-            write.f(timer);
-        }
-
-        @Override
-        public void read(Reads read, byte revision) {
-            super.read(read, revision);
-            modeIndex = read.i();
-            timer = read.f();
-        }
+    @Override
+    public void init() {
+        // Runs after all mods finish loadContent(); good for cross-mod checks.
+        // Vars.content.blocks().each(b -> { ... });
     }
 }
