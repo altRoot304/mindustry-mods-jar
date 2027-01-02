@@ -1,7 +1,7 @@
 name: "my-blocks-mod"
 displayName: "My Blocks Mod"
 author: "YourName"
-main: "mymod.MyBlocksMod"
+main: "mymod.BlockSets"
 description: "Adds custom Java blocks to Mindustry."
 version: "0.1.0"
 minGameVersion: 146
