@@ -1,8 +1,11 @@
-name: Release Mod
+name: Build and Release Mod
 
 on:
+  push:
+    branches: [ main, master ]
   release:
-    types: [published]
+    types: [ published ]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,23 +15,37 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v7
-    - name: Set up PATH
-      run: |
-        echo "${ANDROID_HOME}/build-tools/34.0.0" >> $GITHUB_PATH
-    - name: Set up JDK 17
-      uses: actions/setup-java@v5
-      with:
-        distribution: 'temurin'
-        java-version: 17
-    - name: Build mod jar
-      run: |
-        chmod +x ./gradlew
-        ./gradlew deploy
-    - name: Upload release artifact
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        gh release upload "${{ github.event.release.tag_name }}" \
-          "build/libs/${{ github.event.repository.name }}.jar" \
-          --clobber
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK build-tools
+        run: |
+          LATEST_BT=$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -n 1)
+          echo "Using build-tools: ${LATEST_BT}"
+          echo "${ANDROID_HOME}/build-tools/${LATEST_BT}" >> $GITHUB_PATH
+
+      - name: Build mod jar
+        run: |
+          chmod +x ./gradlew
+          ./gradlew deploy --no-daemon
+
+      - name: Upload workflow artifact (for test builds)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-mod
+          path: build/libs/*.jar
+
+      - name: Upload release artifact
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            build/libs/*.jar \
+            --clobber
