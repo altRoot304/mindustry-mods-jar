@@ -1,87 +1,126 @@
 package mymod;
 
-import arc.Events;
-import arc.util.Log;
-import mindustry.content.Blocks;
+import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Lines;
+import arc.math.Mathf;
+import arc.scene.ui.layout.Table;
+import arc.util.io.Reads;
+import arc.util.io.Writes;
 import mindustry.content.Fx;
-import mindustry.content.Items;
-import mindustry.game.EventType.ClientLoadEvent;
-import mindustry.mod.Mod;
+import mindustry.gen.Building;
+import mindustry.graphics.Pal;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
-import mindustry.world.blocks.defense.Wall;
-import mindustry.world.blocks.production.GenericCrafter;
-import mymod.blocks.PulseCrafter;
+import mindustry.world.meta.BuildVisibility;
 
-public class MyBlocksMod extends Mod {
-    public static Block reinforcedCopperWall;
-    public static Block alloyKiln;
-    public static Block pulseCrafter;
+public class ShapeBlock extends Block {
+    public enum Mode { DUMMY, GENERATOR, PULSE_CRAFTER, WALL_CORE }
 
-    public MyBlocksMod() {
-        Events.on(ClientLoadEvent.class, e ->
-            Log.info("Loaded " + modInfo() + " on client.")
+    // Flip these defaults in code while prototyping
+    public Mode defaultMode = Mode.DUMMY;
+    public float powerOutput = 5f;       // power/tick equivalent via production efficiency
+    public float pulseInterval = 120f;   // ticks
+
+    public ShapeBlock(String name) {
+        super(name);
+        update = true;
+        solid = true;
+        configurable = true;
+        saveConfig = true;
+        hasPower = true;
+        outputsPower = true;
+        consumesPower = false;
+        buildVisibility = BuildVisibility.shown;
+        category = Category.effect;
+        requirements(Category.effect, ItemStack.with());
+
+        config(Integer.class, (ShapeBuild build, Integer idx) ->
+            build.modeIndex = Mathf.mod(idx, Mode.values().length)
         );
     }
 
-    @Override
-    public void loadContent() {
-        // 1. Simple built-in block subclass (Wall)
-        reinforcedCopperWall = new Wall("reinforced-copper-wall") {{
-            requirements(Category.defense, ItemStack.with(Items.copper, 12));
-            health = 900;
-            armor = 4f;
-            buildCostMultiplier = 1.2f;
-            size = 1;
-        }};
+    public class ShapeBuild extends Building {
+        public int modeIndex = defaultMode.ordinal();
+        public float timer = 0f;
 
-        // 2. Configured producer (GenericCrafter)
-        alloyKiln = new GenericCrafter("alloy-kiln") {{
-            requirements(Category.crafting, ItemStack.with(
-                Items.copper, 45,
-                Items.lead, 30,
-                Items.graphite, 25
-            ));
-            health = 320;
-            size = 2;
-            craftTime = 45f; // ticks (60 ticks = 1 second)
-            hasItems = true;
-            hasPower = true;
-            outputsItems = true;
-            itemCapacity = 16;
-
-            consumePower(1.5f); // power/sec
-            consumeItems(ItemStack.with(Items.coal, 1, Items.sand, 2));
-            outputItem = new ItemStack(Items.silicon, 2);
-
-            craftEffect = Fx.smelt;
-            updateEffect = Fx.coalSmelt;
-        }};
-
-        // 3. Custom Block subclass with per-tile build logic
-        pulseCrafter = new PulseCrafter("pulse-crafter") {{
-            requirements(Category.crafting, ItemStack.with(
-                Items.lead, 60,
-                Items.silicon, 40
-            ));
-            health = 450;
-            size = 2;
-            pulseInterval = 180f;
-            consumePower(2.0f);
-        }};
-    }
-
-    @Override
-    public void init() {
-        // Runs after all mods' content is loaded; safe place to cross-reference
-        // other mods' Blocks/Items via Vars.content.getByName(...)
-        if (Blocks.coreShard != null) {
-            Log.info("Core shard available; post-content init complete.");
+        public Mode mode() {
+            return Mode.values()[Mathf.mod(modeIndex, Mode.values().length)];
         }
-    }
 
-    private String modInfo() {
-        return meta != null ? meta.displayName : "my-blocks-mod";
+        @Override
+        public void buildConfiguration(Table table) {
+            Mode[] modes = Mode.values();
+            for (int i = 0; i < modes.length; i++) {
+                final int idx = i;
+                table.button(modes[i].name(), () -> configure(idx)).row();
+            }
+        }
+
+        @Override
+        public Integer config() {
+            return modeIndex;
+        }
+
+        @Override
+        public void updateTile() {
+            super.updateTile();
+            switch (mode()) {
+                case DUMMY -> {
+                    // idle sandbox placeholder
+                }
+                case GENERATOR -> {
+                    timer += delta();
+                    if (timer >= 60f) {
+                        timer = 0f;
+                        Fx.steam.at(x, y);
+                    }
+                }
+                case PULSE_CRAFTER -> {
+                    timer += edelta();
+                    if (timer >= pulseInterval) {
+                        timer %= pulseInterval;
+                        Fx.shockwave.at(x, y, Pal.accent);
+                    }
+                }
+                case WALL_CORE -> {
+                    // bump armor/health tuning on the Block class when testing defense
+                }
+            }
+        }
+
+        @Override
+        public float getPowerProduction() {
+            return mode() == Mode.GENERATOR ? powerOutput : 0f;
+        }
+
+        @Override
+        public void draw() {
+            super.draw();
+            Color c = switch (mode()) {
+                case DUMMY -> Color.lightGray;
+                case GENERATOR -> Pal.power;
+                case PULSE_CRAFTER -> Pal.accent;
+                case WALL_CORE -> Pal.heal;
+            };
+            Lines.stroke(1.5f, c);
+            Lines.rect(x - size * 4f, y - size * 4f, size * 8f, size * 8f);
+            Draw.reset();
+        }
+
+        @Override
+        public void write(Writes write) {
+            super.write(write);
+            write.i(modeIndex);
+            write.f(timer);
+        }
+
+        @Override
+        public void read(Reads read, byte revision) {
+            super.read(read, revision);
+            modeIndex = read.i();
+            timer = read.f();
+        }
     }
 }
