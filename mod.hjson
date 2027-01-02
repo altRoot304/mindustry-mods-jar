@@ -1,8 +1,8 @@
-displayName: "BrainStorm"
-name: "uhhh"
-author: "altRoot304"
-description: "still thinking..."
-minGameVersion: 160
-version: 0
+name: "my-blocks-mod"
+displayName: "My Blocks Mod"
+author: "YourName"
+main: "mymod.MyBlocksMod"
+description: "Adds custom Java blocks to Mindustry."
+version: "0.1.0"
+minGameVersion: 146
 hidden: false
-java: false
