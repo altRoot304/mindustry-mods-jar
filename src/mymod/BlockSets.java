@@ -8,11 +8,9 @@ import arc.math.Mathf;
 import arc.util.Log;
 import mindustry.Vars;
 import mindustry.content.Blocks;
-import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.game.EventType.ClientLoadEvent;
 import mindustry.game.Team;
-import mindustry.gen.Building;
 import mindustry.graphics.Pal;
 import mindustry.mod.Mod;
 import mindustry.type.Category;
@@ -160,11 +158,9 @@ public class BlockSets extends Mod {
 
         public static boolean isRockFloor(Block floor) {
             return floor == Blocks.stone
-                || floor == Blocks.crazedBuilderBlock // remove if unused
                 || floor == Blocks.basalt
                 || floor == Blocks.dacite
                 || floor == Blocks.rhyolite
-                || floor == Blocks.arkycite
                 || floor == Blocks.ferricStone;
         }
 
